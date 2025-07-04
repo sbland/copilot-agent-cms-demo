@@ -5,10 +5,8 @@ const nextConfig = {
   images: {
     unoptimized: true
   },
-  experimental: {
-    // Skip API routes during static export
-    skipMiddlewareUrlNormalize: true
-  }
+  // Skip API routes during static export
+  skipMiddlewareUrlNormalize: true
 }
 
 module.exports = nextConfig

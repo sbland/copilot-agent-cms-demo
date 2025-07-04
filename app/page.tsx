@@ -36,12 +36,12 @@ export default function HomePage() {
 
   const fetchArticles = async () => {
     try {
-      const response = await fetch('/.netlify/functions/articles')
+      const response = await fetch('/.netlify/functions/api/articles')
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`)
       }
       const data = await response.json()
-
+      
       // Ensure data is an array
       if (Array.isArray(data)) {
         setArticles(data)
@@ -62,8 +62,8 @@ export default function HomePage() {
     e.preventDefault()
     try {
       const url = editingArticle
-        ? `/.netlify/functions/article-single?id=${editingArticle.id}`
-        : '/.netlify/functions/articles'
+        ? `/.netlify/functions/api/articles/${editingArticle.id}`
+        : '/.netlify/functions/api/articles'
 
       const method = editingArticle ? 'PUT' : 'POST'
 
@@ -93,28 +93,38 @@ export default function HomePage() {
 
   const handleLike = async (id: number) => {
     try {
-      const response = await fetch(`/.netlify/functions/like-article?id=${id}`, {
+      const response = await fetch(`/.netlify/functions/api/articles/${id}/like`, {
         method: 'POST',
       })
       if (response.ok) {
         await fetchArticles()
+      } else {
+        const errorData = await response.json()
+        console.error('Error liking article:', errorData)
+        alert(`Error: ${errorData.error || 'Failed to like article'}`)
       }
     } catch (error) {
       console.error('Error liking article:', error)
+      alert('Failed to like article. Please try again.')
     }
   }
 
   const handleDelete = async (id: number) => {
     if (window.confirm('Are you sure you want to delete this article?')) {
       try {
-        const response = await fetch(`/.netlify/functions/article-single?id=${id}`, {
+        const response = await fetch(`/.netlify/functions/api/articles/${id}`, {
           method: 'DELETE',
         })
         if (response.ok) {
           await fetchArticles()
+        } else {
+          const errorData = await response.json()
+          console.error('Error deleting article:', errorData)
+          alert(`Error: ${errorData.error || 'Failed to delete article'}`)
         }
       } catch (error) {
         console.error('Error deleting article:', error)
+        alert('Failed to delete article. Please try again.')
       }
     }
   }
