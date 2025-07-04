@@ -1,7 +1,8 @@
 const fs = require('fs').promises
 const path = require('path')
 
-const dataDir = path.join(process.cwd(), 'data')
+// Use a more persistent data location for Netlify
+const dataDir = path.join('/tmp', 'cms-data')
 const dataFile = path.join(dataDir, 'articles.json')
 
 // Initialize data file if it doesn't exist
@@ -16,15 +17,15 @@ async function initializeDataFile() {
         {
           id: 1,
           title: "Welcome to Our CMS",
-          content: "This is a sample news article. You can create, edit, and manage articles through this simple CMS interface.",
+          content: "This is a sample news article. You can create, edit, and manage articles through this simple CMS interface. This application is now running on Netlify!",
           author: "Admin",
           createdAt: new Date().toISOString(),
           likes: 5
         },
         {
           id: 2,
-          title: "Getting Started with Next.js",
-          content: "Next.js is a powerful React framework for building modern web applications. This article covers the basics of getting started with Next.js development.",
+          title: "Getting Started with Next.js on Netlify",
+          content: "Next.js is a powerful React framework for building modern web applications. This article covers the basics of getting started with Next.js development and deploying to Netlify.",
           author: "Tech Writer",
           createdAt: new Date(Date.now() - 86400000).toISOString(), // Yesterday
           likes: 12
@@ -57,7 +58,7 @@ async function writeData(data) {
   }
 }
 
-exports.handler = async (event, context) => {
+exports.handler = async (event) => {
   const headers = {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Headers': 'Content-Type',
@@ -74,8 +75,24 @@ exports.handler = async (event, context) => {
     }
   }
 
+  // Debug logging
+  console.log('Function called with:', {
+    httpMethod: event.httpMethod,
+    path: event.path,
+    rawUrl: event.rawUrl
+  })
+
   const { path: requestPath, httpMethod } = event
-  const pathSegments = requestPath.replace('/api/', '').split('/').filter(Boolean)
+
+  // Handle both /api/ and direct function calls
+  let pathSegments = requestPath.replace('/api/', '').replace('/.netlify/functions/api/', '').split('/').filter(Boolean)
+
+  // If no path segments, check query parameters for compatibility
+  if (pathSegments.length === 0 && event.queryStringParameters && event.queryStringParameters.path) {
+    pathSegments = event.queryStringParameters.path.split('/').filter(Boolean)
+  }
+
+  console.log('Processing path segments:', pathSegments)
 
   try {
     // Route: /api/articles
@@ -91,7 +108,7 @@ exports.handler = async (event, context) => {
       } else if (httpMethod === 'POST') {
         // POST /api/articles - Create new article
         const { title, content, author } = JSON.parse(event.body)
-        
+
         if (!title || !content) {
           return {
             statusCode: 400,
@@ -112,7 +129,7 @@ exports.handler = async (event, context) => {
 
         data.articles.push(newArticle)
         await writeData(data)
-        
+
         return {
           statusCode: 201,
           headers,
@@ -123,12 +140,12 @@ exports.handler = async (event, context) => {
     // Route: /api/articles/[id]
     else if (pathSegments.length === 2 && pathSegments[0] === 'articles') {
       const id = parseInt(pathSegments[1])
-      
+
       if (httpMethod === 'GET') {
         // GET /api/articles/[id] - Fetch single article
         const data = await readData()
         const article = data.articles.find(a => a.id === id)
-        
+
         if (!article) {
           return {
             statusCode: 404,
@@ -136,7 +153,7 @@ exports.handler = async (event, context) => {
             body: JSON.stringify({ error: 'Article not found' })
           }
         }
-        
+
         return {
           statusCode: 200,
           headers,
@@ -147,7 +164,7 @@ exports.handler = async (event, context) => {
         const { title, content, author } = JSON.parse(event.body)
         const data = await readData()
         const articleIndex = data.articles.findIndex(a => a.id === id)
-        
+
         if (articleIndex === -1) {
           return {
             statusCode: 404,
@@ -174,7 +191,7 @@ exports.handler = async (event, context) => {
         // DELETE /api/articles/[id] - Delete article
         const data = await readData()
         const articleIndex = data.articles.findIndex(a => a.id === id)
-        
+
         if (articleIndex === -1) {
           return {
             statusCode: 404,
@@ -195,12 +212,12 @@ exports.handler = async (event, context) => {
     // Route: /api/articles/[id]/like
     else if (pathSegments.length === 3 && pathSegments[0] === 'articles' && pathSegments[2] === 'like') {
       const id = parseInt(pathSegments[1])
-      
+
       if (httpMethod === 'POST') {
         // POST /api/articles/[id]/like - Like an article
         const data = await readData()
         const articleIndex = data.articles.findIndex(a => a.id === id)
-        
+
         if (articleIndex === -1) {
           return {
             statusCode: 404,
@@ -211,7 +228,7 @@ exports.handler = async (event, context) => {
 
         data.articles[articleIndex].likes += 1
         await writeData(data)
-        
+
         return {
           statusCode: 200,
           headers,

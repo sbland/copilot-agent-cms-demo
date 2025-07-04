@@ -36,11 +36,23 @@ export default function HomePage() {
 
   const fetchArticles = async () => {
     try {
-      const response = await fetch('/.netlify/functions/api/articles')
+      const response = await fetch('/.netlify/functions/articles')
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`)
+      }
       const data = await response.json()
-      setArticles(data)
+
+      // Ensure data is an array
+      if (Array.isArray(data)) {
+        setArticles(data)
+      } else {
+        console.error('Expected array but got:', data)
+        setArticles([])
+      }
     } catch (error) {
       console.error('Error fetching articles:', error)
+      // Set empty array as fallback
+      setArticles([])
     } finally {
       setLoading(false)
     }
@@ -50,8 +62,8 @@ export default function HomePage() {
     e.preventDefault()
     try {
       const url = editingArticle
-        ? `/.netlify/functions/api/articles/${editingArticle.id}`
-        : '/.netlify/functions/api/articles'
+        ? `/.netlify/functions/article-single?id=${editingArticle.id}`
+        : '/.netlify/functions/articles'
 
       const method = editingArticle ? 'PUT' : 'POST'
 
@@ -68,15 +80,20 @@ export default function HomePage() {
         setFormData({ title: '', content: '', author: '' })
         setShowCreateForm(false)
         setEditingArticle(null)
+      } else {
+        const errorData = await response.json()
+        console.error('Error saving article:', errorData)
+        alert(`Error: ${errorData.error || 'Failed to save article'}`)
       }
     } catch (error) {
       console.error('Error saving article:', error)
+      alert('Failed to save article. Please try again.')
     }
   }
 
   const handleLike = async (id: number) => {
     try {
-      const response = await fetch(`/.netlify/functions/api/articles/${id}/like`, {
+      const response = await fetch(`/.netlify/functions/like-article?id=${id}`, {
         method: 'POST',
       })
       if (response.ok) {
@@ -90,7 +107,7 @@ export default function HomePage() {
   const handleDelete = async (id: number) => {
     if (window.confirm('Are you sure you want to delete this article?')) {
       try {
-        const response = await fetch(`/.netlify/functions/api/articles/${id}`, {
+        const response = await fetch(`/.netlify/functions/article-single?id=${id}`, {
           method: 'DELETE',
         })
         if (response.ok) {
